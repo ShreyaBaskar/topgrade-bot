@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TopGrade Bot</title>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: #eef0f4;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── PAGES ── */
+    .page { display: none; flex-direction: column; min-height: 100vh; }
+    .page.active { display: flex; }
+
+    /* ── HEADER ── */
+    header {
+      background: linear-gradient(90deg, #ff8c00, #ff6a00);
+      padding: 16px 20px;
+      text-align: center;
+      position: relative;
+      box-shadow: 0 3px 12px rgba(255,106,0,.35);
+      flex-shrink: 0;
+    }
+    header h1 { color: #fff; font-size: 1.4rem; font-weight: 800; letter-spacing: .5px; }
+
+    /* ── AUTH PAGES ── */
+    .auth-main {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 16px;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 20px;
+      box-shadow: 0 8px 32px rgba(0,0,0,.10);
+      padding: 48px 40px 40px;
+      width: 100%;
+      max-width: 420px;
+      animation: fadeUp .4s ease both;
+    }
+    @keyframes fadeUp {
+      from { opacity:0; transform:translateY(24px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+
+    .card h2 { font-size: 1.9rem; font-weight: 800; color: #1a1a1a; margin-bottom: 6px; }
+    .card p.sub { color: #777; font-size: .95rem; margin-bottom: 28px; }
+
+    .field { margin-bottom: 14px; }
+    .field input {
+      width: 100%; padding: 14px 18px;
+      border: none; border-radius: 12px;
+      background: #eef2f7;
+      font-family: 'Nunito', sans-serif; font-size: 1rem; color: #333;
+      outline: none; transition: box-shadow .2s;
+    }
+    .field input:focus { box-shadow: 0 0 0 3px rgba(255,140,0,.3); }
+
+    .btn-primary {
+      width: 100%; padding: 14px; border: none; border-radius: 14px;
+      background: linear-gradient(90deg, #ff8c00, #ff6a00);
+      color: #fff; font-family: 'Nunito', sans-serif;
+      font-size: 1rem; font-weight: 800; cursor: pointer; margin-top: 8px;
+      transition: transform .15s, box-shadow .15s;
+      box-shadow: 0 4px 16px rgba(255,106,0,.4);
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(255,106,0,.5); }
+    .btn-primary:active { transform: translateY(0); }
+
+    .forgot { display:block; text-align:center; margin-top:16px; color:#ff8c00; font-weight:700; text-decoration:none; font-size:.9rem; cursor:pointer; }
+    .forgot:hover { text-decoration:underline; }
+
+    .switch { text-align:center; margin-top:20px; color:#888; font-size:.9rem; }
+    .switch a { color:#ff8c00; font-weight:700; text-decoration:none; cursor:pointer; }
+    .switch a:hover { text-decoration:underline; }
+
+    .msg { border-radius:10px; padding:10px 14px; font-size:.88rem; margin-bottom:14px; display:none; }
+    .msg.error   { background:#fff0f0; color:#cc0000; display:block; }
+    .msg.success { background:#f0fff4; color:#1a8a3a; display:block; }
+
+    /* ── CHAT PAGE ── */
+    #page-chat {
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    #page-chat header { text-align:center; }
+    .logout-btn {
+      position:absolute; right:16px; top:50%; transform:translateY(-50%);
+      background:#fff; color:#ff8c00; border:none; border-radius:20px;
+      padding:7px 18px; font-family:'Nunito',sans-serif;
+      font-weight:800; font-size:.85rem; cursor:pointer;
+      transition: background .2s, transform .15s;
+    }
+    .logout-btn:hover { background:#fff3e0; transform:translateY(-50%) scale(1.04); }
+
+    #chatArea {
+      flex:1; overflow-y:auto; padding:20px 16px 12px;
+      display:flex; flex-direction:column; gap:10px;
+      scroll-behavior:smooth;
+    }
+
+    .bubble {
+      max-width:68%; padding:13px 17px; border-radius:18px;
+      font-size:.96rem; font-weight:600; line-height:1.55;
+      animation: popIn .22s ease both;
+      box-shadow: 0 3px 10px rgba(0,0,0,.07);
+    }
+    @keyframes popIn {
+      from { opacity:0; transform:scale(.93); }
+      to   { opacity:1; transform:scale(1); }
+    }
+    .bubble.bot  { background:#fff; color:#2b2b2b; align-self:flex-start; border-bottom-left-radius:4px; }
+    .bubble.user { background:linear-gradient(135deg,#ff8c00,#ff6a00); color:#fff; align-self:flex-end; border-bottom-right-radius:4px; }
+
+    .typing { display:flex; align-items:center; gap:5px; padding:14px 18px; }
+    .typing span { width:8px; height:8px; background:#bbb; border-radius:50%; animation:bounce .9s infinite; }
+    .typing span:nth-child(2) { animation-delay:.2s; }
+    .typing span:nth-child(3) { animation-delay:.4s; }
+    @keyframes bounce {
+      0%,80%,100% { transform:translateY(0); }
+      40%          { transform:translateY(-8px); }
+    }
+
+    #chips {
+      display:flex; flex-wrap:wrap; gap:8px;
+      padding:8px 16px; flex-shrink:0;
+    }
+    .chip {
+      background:linear-gradient(90deg,#ff8c00,#ff6a00); color:#fff;
+      border:none; border-radius:24px; padding:9px 18px;
+      font-family:'Nunito',sans-serif; font-weight:700; font-size:.83rem;
+      cursor:pointer; transition:transform .15s, box-shadow .15s;
+      box-shadow:0 3px 10px rgba(255,106,0,.3);
+    }
+    .chip:hover  { transform:translateY(-2px); box-shadow:0 5px 14px rgba(255,106,0,.45); }
+    .chip:active { transform:translateY(0); }
+
+    #inputRow {
+      display:flex; align-items:center; gap:10px;
+      padding:10px 16px; background:#fff;
+      border-top:1px solid #e8eaed; flex-shrink:0;
+    }
+    #msgInput {
+      flex:1; padding:13px 20px;
+      border:1.5px solid #dde1e8; border-radius:30px;
+      font-family:'Nunito',sans-serif; font-size:.96rem; color:#333;
+      outline:none; transition:border-color .2s, box-shadow .2s;
+    }
+    #msgInput:focus { border-color:#ff8c00; box-shadow:0 0 0 3px rgba(255,140,0,.18); }
+    #msgInput:disabled { background:#f5f5f5; }
+
+    #sendBtn {
+      background:linear-gradient(90deg,#ff8c00,#ff6a00); color:#fff;
+      border:none; border-radius:30px; padding:13px 26px;
+      font-family:'Nunito',sans-serif; font-weight:800; font-size:.93rem;
+      cursor:pointer; transition:transform .15s, box-shadow .15s;
+      box-shadow:0 3px 12px rgba(255,106,0,.4);
+    }
+    #sendBtn:hover  { transform:translateY(-2px); box-shadow:0 5px 16px rgba(255,106,0,.5); }
+    #sendBtn:active { transform:translateY(0); }
+    #sendBtn:disabled { opacity:.6; cursor:not-allowed; transform:none; }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════ LOGIN PAGE ══════════════ -->
+<div class="page active" id="page-login">
+  <header><h1>🤖 Welcome to TopGrade Bot</h1></header>
+  <div class="auth-main">
+    <div class="card">
+      <h2>Login</h2>
+      <p class="sub">Access your student helpdesk account</p>
+      <div class="msg" id="login-err"></div>
+      <div class="field"><input type="text"     id="login-user" placeholder="Username" autocomplete="username"/></div>
+      <div class="field"><input type="password" id="login-pass" placeholder="Password" autocomplete="current-password"/></div>
+      <button class="btn-primary" onclick="handleLogin()">Login</button>
+      <span class="forgot">Forgot password?</span>
+      <p class="switch">Don't have an account? <a onclick="showPage('signup')">Sign Up</a></p>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ SIGNUP PAGE ══════════════ -->
+<div class="page" id="page-signup">
+  <header><h1>🤖 Welcome to TopGrade Bot</h1></header>
+  <div class="auth-main">
+    <div class="card">
+      <h2>Sign Up</h2>
+      <p class="sub">Create your student helpdesk account</p>
+      <div class="msg" id="signup-msg"></div>
+      <div class="field"><input type="text"     id="signup-name" placeholder="Full Name"/></div>
+      <div class="field"><input type="email"    id="signup-email" placeholder="Email Address"/></div>
+      <div class="field"><input type="text"     id="signup-user" placeholder="Username"/></div>
+      <div class="field"><input type="password" id="signup-pass" placeholder="Password"/></div>
+      <div class="field"><input type="password" id="signup-conf" placeholder="Confirm Password"/></div>
+      <button class="btn-primary" onclick="handleSignup()">Create Account</button>
+      <p class="switch">Already have an account? <a onclick="showPage('login')">Login</a></p>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ CHAT PAGE ══════════════ -->
+<div class="page" id="page-chat" style="height:100vh; overflow:hidden; display:none; flex-direction:column;">
+  <header>
+    <h1>🤖 TOPGRADE BOT</h1>
+    <button class="logout-btn" onclick="handleLogout()">Logout</button>
+  </header>
+
+  <div id="chatArea"></div>
+
+  <div id="chips">
+    <button class="chip" onclick="chipSend('Course Details')">📚 Courses</button>
+    <button class="chip" onclick="chipSend('Fees')">💰 Fees</button>
+    <button class="chip" onclick="chipSend('Timings')">🕘 Timings</button>
+    <button class="chip" onclick="chipSend('Contact')">📞 Contact</button>
+    <button class="chip" onclick="chipSend('Explain OOP concepts with examples')">💻 OOP</button>
+    <button class="chip" onclick="chipSend('What is DBMS? Explain its types')">🗄️ DBMS</button>
+    <button class="chip" onclick="chipSend('Give me exam study tips')">🎯 Study Tips</button>
+  </div>
+
+  <div id="inputRow">
+    <input id="msgInput" type="text" placeholder="Type your question…"/>
+    <button id="sendBtn" onclick="sendMessage()">Send</button>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════
+//  PAGE NAVIGATION
+// ══════════════════════════════════════════
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => {
+    p.classList.remove('active');
+    p.style.display = 'none';
+  });
+  const target = document.getElementById('page-' + name);
+  target.style.display = 'flex';
+  target.classList.add('active');
+  // clear messages on switch
+  ['login-err','signup-msg'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.className = 'msg'; el.textContent = ''; }
+  });
+}
+
+// ══════════════════════════════════════════
+//  USER STORAGE
+// ══════════════════════════════════════════
+function getUsers() {
+  try {
+    const stored = localStorage.getItem('tgb_users');
+    return stored ? JSON.parse(stored) : [{ username: 'admin', password: 'admin123', name: 'Admin' }];
+  } catch { return [{ username: 'admin', password: 'admin123', name: 'Admin' }]; }
+}
+function saveUsers(users) {
+  localStorage.setItem('tgb_users', JSON.stringify(users));
+}
+
+// ══════════════════════════════════════════
+//  LOGIN
+// ══════════════════════════════════════════
+function handleLogin() {
+  const u = document.getElementById('login-user').value.trim();
+  const p = document.getElementById('login-pass').value.trim();
+  const err = document.getElementById('login-err');
+
+  if (!u || !p) { showMsg(err, 'Please enter username and password.', 'error'); return; }
+
+  const users = getUsers();
+  const found = users.find(x => x.username === u && x.password === p);
+
+  if (found) {
+    sessionStorage.setItem('tgb_loggedIn', u);
+    showPage('chat');
+    initChat(found.name || u);
+  } else {
+    showMsg(err, 'Invalid username or password.', 'error');
+  }
+}
+
+// ══════════════════════════════════════════
+//  SIGNUP
+// ══════════════════════════════════════════
+function handleSignup() {
+  const name  = document.getElementById('signup-name').value.trim();
+  const email = document.getElementById('signup-email').value.trim();
+  const user  = document.getElementById('signup-user').value.trim();
+  const pass  = document.getElementById('signup-pass').value.trim();
+  const conf  = document.getElementById('signup-conf').value.trim();
+  const msg   = document.getElementById('signup-msg');
+
+  if (!name || !email || !user || !pass || !conf) return showMsg(msg, 'Please fill in all fields.', 'error');
+  if (pass !== conf)   return showMsg(msg, 'Passwords do not match.', 'error');
+  if (pass.length < 6) return showMsg(msg, 'Password must be at least 6 characters.', 'error');
+  if (!/\S+@\S+\.\S+/.test(email)) return showMsg(msg, 'Please enter a valid email.', 'error');
+
+  const users = getUsers();
+  if (users.find(x => x.username === user)) return showMsg(msg, 'Username already taken. Choose another.', 'error');
+
+  users.push({ username: user, password: pass, name, email });
+  saveUsers(users);
+
+  showMsg(msg, '✅ Account created! Redirecting to login…', 'success');
+  setTimeout(() => {
+    showPage('login');
+    document.getElementById('login-user').value = user;
+  }, 1500);
+}
+
+// ══════════════════════════════════════════
+//  LOGOUT
+// ══════════════════════════════════════════
+function handleLogout() {
+  sessionStorage.removeItem('tgb_loggedIn');
+  conversationHistory.length = 0;
+  document.getElementById('chatArea').innerHTML = '';
+  showPage('login');
+}
+
+// ══════════════════════════════════════════
+//  HELPER
+// ══════════════════════════════════════════
+function showMsg(el, text, type) {
+  el.textContent = text;
+  el.className = 'msg ' + type;
+}
+
+// Enter key support
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const active = document.querySelector('.page.active');
+  if (!active) return;
+  if (active.id === 'page-login')  handleLogin();
+  if (active.id === 'page-signup') handleSignup();
+  if (active.id === 'page-chat')   sendMessage();
+});
+
+// ══════════════════════════════════════════
+//  CHAT
+// ══════════════════════════════════════════
+const conversationHistory = [];
+
+const KB = [
+  // ── College Info ──
+  { keys: ['course', 'courses', 'programme', 'program', 'bca', 'bsc'], reply: '📚 We offer <strong>BCA</strong> and <strong>BSc Computer Science</strong> — both 3-year undergraduate programmes with excellent placement support.' },
+  { keys: ['fee', 'fees', 'cost', 'price', 'payment', 'tuition'], reply: '💰 Fees depend on the course. Please check the <strong>student portal</strong> for the latest fee structure, or contact the accounts office.' },
+  { keys: ['timing', 'timings', 'college hour', 'open time'], reply: '🕘 College timings are <strong>9:00 AM – 4:00 PM</strong>, Monday to Saturday. Library stays open until 5:00 PM.' },
+  { keys: ['contact', 'helpdesk', 'support', 'reach', 'phone number', 'email id'], reply: '📞 Helpdesk: <strong>helpdesk@topgradebot.edu</strong> | Phone: <strong>+91-9876543210</strong> | Office hours: 9 AM – 4 PM.' },
+  { keys: ['admission', 'apply', 'enroll', 'enrollment', 'join'], reply: '🎓 Admissions open <strong>May – July</strong> each year. Visit the admissions office or apply online via the student portal.' },
+  { keys: ['hostel', 'accommodation', 'stay', 'dorm'], reply: '🏠 Hostel available for outstation students. Contact: <strong>hostel@topgradebot.edu</strong>.' },
+
+  // ── Greetings ──
+  { keys: ['hello', 'hi', 'hey', 'good morning', 'good afternoon', 'good evening', 'howdy'], reply: '👋 Hello! I\'m <strong>TopGrade Bot</strong>. Ask me anything about your subjects — DBMS, OS, Programming, Networking, Maths and more!' },
+  { keys: ['thank', 'thanks', 'thank you', 'thx'], reply: '😊 You\'re welcome! Keep studying hard 💪' },
+  { keys: ['bye', 'goodbye', 'see you'], reply: '👋 Goodbye! Best of luck with your studies!' },
+  { keys: ['who are you', 'what are you', 'your name', 'introduce'], reply: '🤖 I\'m <strong>TopGrade Bot</strong> — your personal AI study assistant for BCA & BSc CS students. Ask me about any subject!' },
+
+  // ══════════════════════════════════════
+  //  DBMS
+  // ══════════════════════════════════════
+  { keys: ['what is dbms', 'define dbms', 'dbms means', 'dbms full form'], reply: '🗄️ <strong>DBMS (Database Management System)</strong> is software that manages, stores, retrieves, and organizes data in a database.<br/><br/><strong>Key Features:</strong><br/>• Data storage & retrieval<br/>• Data security & integrity<br/>• Multi-user access control<br/>• Backup & recovery<br/><br/><strong>Examples:</strong> MySQL, Oracle, PostgreSQL, MongoDB<br/><br/><strong>Types:</strong> Relational (RDBMS), NoSQL, Hierarchical, Network' },
+  { keys: ['normalization', 'normal form', '1nf', '2nf', '3nf', 'bcnf'], reply: '📐 <strong>Normalization</strong> is the process of organizing a database to reduce redundancy and improve data integrity.<br/><br/><strong>Normal Forms:</strong><br/>• <strong>1NF</strong> – Each column has atomic (single) values, no repeating groups<br/>• <strong>2NF</strong> – 1NF + No partial dependency (all attributes depend on full primary key)<br/>• <strong>3NF</strong> – 2NF + No transitive dependency<br/>• <strong>BCNF</strong> – Stronger version of 3NF; every determinant is a candidate key<br/><br/><strong>Goal:</strong> Eliminate data redundancy and anomalies (insert, update, delete).' },
+  { keys: ['sql', 'structured query', 'select query', 'sql command', 'ddl', 'dml', 'dcl'], reply: '💻 <strong>SQL (Structured Query Language)</strong> is used to interact with relational databases.<br/><br/><strong>SQL Commands:</strong><br/>• <strong>DDL</strong> – CREATE, ALTER, DROP, TRUNCATE<br/>• <strong>DML</strong> – SELECT, INSERT, UPDATE, DELETE<br/>• <strong>DCL</strong> – GRANT, REVOKE<br/>• <strong>TCL</strong> – COMMIT, ROLLBACK, SAVEPOINT<br/><br/><strong>Example:</strong><br/><code>SELECT * FROM students WHERE marks > 80;</code>' },
+  { keys: ['primary key', 'foreign key', 'candidate key', 'super key', 'unique key'], reply: '🔑 <strong>Keys in DBMS:</strong><br/><br/>• <strong>Primary Key</strong> – Uniquely identifies each record. Cannot be NULL. Only one per table.<br/>• <strong>Foreign Key</strong> – Links two tables; refers to primary key of another table.<br/>• <strong>Candidate Key</strong> – All columns that can be primary keys.<br/>• <strong>Super Key</strong> – Set of attributes that uniquely identify a record.<br/>• <strong>Unique Key</strong> – Like primary key but allows one NULL value.' },
+  { keys: ['er diagram', 'entity relationship', 'er model'], reply: '📊 <strong>ER Diagram (Entity-Relationship Diagram)</strong> is a visual representation of data and relationships.<br/><br/><strong>Components:</strong><br/>• <strong>Entity</strong> – Real-world object (Rectangle) e.g., Student, Employee<br/>• <strong>Attribute</strong> – Property of entity (Ellipse) e.g., Name, Age<br/>• <strong>Relationship</strong> – Association between entities (Diamond)<br/>• <strong>Cardinality</strong> – One-to-One, One-to-Many, Many-to-Many' },
+  { keys: ['transaction', 'acid', 'atomicity', 'consistency', 'isolation', 'durability'], reply: '⚙️ <strong>ACID Properties</strong> ensure database transactions are reliable:<br/><br/>• <strong>A – Atomicity</strong>: Transaction is all-or-nothing. Either fully completes or fully rolls back.<br/>• <strong>C – Consistency</strong>: Database stays in a valid state before and after transaction.<br/>• <strong>I – Isolation</strong>: Concurrent transactions do not interfere with each other.<br/>• <strong>D – Durability</strong>: Once committed, data is permanently saved even after crashes.' },
+  { keys: ['join', 'inner join', 'outer join', 'left join', 'right join'], reply: '🔗 <strong>SQL Joins</strong> combine rows from two or more tables:<br/><br/>• <strong>INNER JOIN</strong> – Returns matching rows in both tables<br/>• <strong>LEFT JOIN</strong> – All rows from left table + matching from right<br/>• <strong>RIGHT JOIN</strong> – All rows from right table + matching from left<br/>• <strong>FULL OUTER JOIN</strong> – All rows from both tables<br/>• <strong>CROSS JOIN</strong> – Cartesian product of both tables<br/><br/><code>SELECT * FROM A INNER JOIN B ON A.id = B.id;</code>' },
+  { keys: ['index', 'indexing', 'b tree', 'b+ tree'], reply: '📑 <strong>Indexing in DBMS</strong> speeds up data retrieval.<br/><br/><strong>Types:</strong><br/>• <strong>Primary Index</strong> – On primary key, ordered data<br/>• <strong>Secondary Index</strong> – On non-primary key<br/>• <strong>Clustered Index</strong> – Data physically sorted by index<br/>• <strong>Non-Clustered</strong> – Separate structure from data<br/><br/><strong>B+ Tree</strong> is most commonly used for indexing — all data stored in leaf nodes, fast range queries.' },
+
+  // ══════════════════════════════════════
+  //  OPERATING SYSTEM
+  // ══════════════════════════════════════
+  { keys: ['what is os', 'operating system', 'define os', 'os means'], reply: '🖥️ <strong>Operating System (OS)</strong> is system software that manages hardware and software resources and provides services for programs.<br/><br/><strong>Functions:</strong><br/>• Process Management<br/>• Memory Management<br/>• File System Management<br/>• Device Management<br/>• Security & Access Control<br/><br/><strong>Examples:</strong> Windows, Linux, macOS, Android, iOS' },
+  { keys: ['process', 'thread', 'process vs thread', 'multithreading', 'multiprocessing'], reply: '⚙️ <strong>Process vs Thread:</strong><br/><br/><strong>Process:</strong><br/>• Independent program in execution<br/>• Has its own memory space<br/>• Heavyweight, more overhead<br/>• Communication via IPC<br/><br/><strong>Thread:</strong><br/>• Smallest unit of execution within a process<br/>• Shares memory with other threads<br/>• Lightweight, less overhead<br/>• Fast communication<br/><br/><strong>Multithreading</strong> = multiple threads in one process<br/><strong>Multiprocessing</strong> = multiple processes running simultaneously' },
+  { keys: ['scheduling', 'cpu scheduling', 'fcfs', 'sjf', 'round robin', 'priority scheduling'], reply: '📅 <strong>CPU Scheduling Algorithms:</strong><br/><br/>• <strong>FCFS</strong> (First Come First Serve) – Processes executed in arrival order. Simple but may cause convoy effect.<br/>• <strong>SJF</strong> (Shortest Job First) – Shortest burst time first. Optimal but needs future knowledge.<br/>• <strong>Round Robin</strong> – Each process gets a fixed time slice (quantum). Fair and used in time-sharing systems.<br/>• <strong>Priority Scheduling</strong> – Highest priority process runs first. May cause starvation.<br/>• <strong>SRTF</strong> – Preemptive SJF; switches if shorter job arrives.' },
+  { keys: ['deadlock', 'deadlock prevention', 'deadlock avoidance', 'banker algorithm'], reply: '🔒 <strong>Deadlock</strong> occurs when processes are waiting for each other indefinitely.<br/><br/><strong>4 Conditions (Coffman):</strong><br/>• Mutual Exclusion<br/>• Hold and Wait<br/>• No Preemption<br/>• Circular Wait<br/><br/><strong>Handling Methods:</strong><br/>• <strong>Prevention</strong> – Eliminate one of 4 conditions<br/>• <strong>Avoidance</strong> – Banker\'s Algorithm (check safe state)<br/>• <strong>Detection & Recovery</strong> – Detect cycle, kill/rollback process<br/>• <strong>Ignorance</strong> – Ostrich Algorithm (used in most OS!)' },
+  { keys: ['paging', 'segmentation', 'virtual memory', 'page fault', 'page replacement'], reply: '💾 <strong>Memory Management:</strong><br/><br/><strong>Paging:</strong> Divides memory into fixed-size pages. Eliminates external fragmentation.<br/><strong>Segmentation:</strong> Divides into variable-size segments (code, data, stack).<br/><strong>Virtual Memory:</strong> Allows process to use more memory than physically available using disk as extension.<br/><br/><strong>Page Replacement Algorithms:</strong><br/>• <strong>FIFO</strong> – Replace oldest page<br/>• <strong>LRU</strong> – Replace least recently used<br/>• <strong>Optimal</strong> – Replace page not used for longest time (theoretical)' },
+  { keys: ['semaphore', 'mutex', 'synchronization', 'critical section', 'race condition'], reply: '🔄 <strong>Process Synchronization:</strong><br/><br/><strong>Critical Section:</strong> Code that accesses shared resources — only one process at a time.<br/><strong>Race Condition:</strong> Multiple processes access shared data simultaneously causing inconsistency.<br/><br/><strong>Solutions:</strong><br/>• <strong>Mutex</strong> – Mutual exclusion lock; only one thread can hold it at a time<br/>• <strong>Semaphore</strong> – Integer variable; <code>wait()</code> and <code>signal()</code> operations<br/>  - Binary Semaphore = Mutex<br/>  - Counting Semaphore = manages multiple resources' },
+
+  // ══════════════════════════════════════
+  //  OOP (Object Oriented Programming)
+  // ══════════════════════════════════════
+  { keys: ['oop', 'object oriented', 'oops concept', 'what is oop'], reply: '🧱 <strong>OOP (Object-Oriented Programming)</strong> organizes software around objects rather than functions.<br/><br/><strong>4 Pillars of OOP:</strong><br/>• <strong>Encapsulation</strong> – Bundling data + methods; hide internal details (private/public)<br/>• <strong>Abstraction</strong> – Show only essential features, hide complexity<br/>• <strong>Inheritance</strong> – Child class acquires properties of parent class<br/>• <strong>Polymorphism</strong> – Same function behaves differently (overloading/overriding)<br/><br/><strong>Languages:</strong> Java, Python, C++, C#' },
+  { keys: ['class', 'object', 'class and object', 'instance'], reply: '📦 <strong>Class vs Object:</strong><br/><br/><strong>Class</strong> = Blueprint/Template (e.g., Car)<br/><strong>Object</strong> = Instance of a class (e.g., myCar)<br/><br/><strong>Example in Java:</strong><br/><code>class Car {<br/>  String color;<br/>  void drive() { System.out.println("Driving!"); }<br/>}<br/>Car myCar = new Car(); // Object</code>' },
+  { keys: ['inheritance', 'single inheritance', 'multiple inheritance', 'multilevel'], reply: '👨‍👩‍👧 <strong>Inheritance</strong> allows a class to inherit properties from another.<br/><br/><strong>Types:</strong><br/>• <strong>Single</strong> – One child, one parent<br/>• <strong>Multilevel</strong> – A→B→C (chain)<br/>• <strong>Hierarchical</strong> – One parent, multiple children<br/>• <strong>Multiple</strong> – One child, multiple parents (C++ supports; Java uses interfaces)<br/>• <strong>Hybrid</strong> – Combination of above<br/><br/><strong>Keyword:</strong> <code>extends</code> (Java), <code>:</code> (C++)' },
+  { keys: ['polymorphism', 'overloading', 'overriding', 'method overload'], reply: '🔄 <strong>Polymorphism</strong> = same name, different behavior.<br/><br/><strong>Compile-time (Static):</strong><br/>• <strong>Method Overloading</strong> – Same method name, different parameters<br/><code>void add(int a, int b)<br/>void add(double a, double b)</code><br/><br/><strong>Runtime (Dynamic):</strong><br/>• <strong>Method Overriding</strong> – Child class redefines parent\'s method<br/><code>class Animal { void sound(){} }<br/>class Dog extends Animal { void sound(){ print("Woof"); } }</code>' },
+  { keys: ['encapsulation', 'data hiding', 'getter', 'setter'], reply: '🔒 <strong>Encapsulation</strong> = wrapping data and methods together + restricting direct access.<br/><br/><strong>How:</strong> Use <code>private</code> variables + <code>public</code> getter/setter methods.<br/><br/><code>class Student {<br/>  private int age;<br/>  public int getAge() { return age; }<br/>  public void setAge(int a) { age = a; }<br/>}</code><br/><br/><strong>Benefits:</strong> Security, flexibility, reusability.' },
+  { keys: ['abstraction', 'abstract class', 'interface', 'abstract method'], reply: '🎭 <strong>Abstraction</strong> = hiding complexity, showing only essentials.<br/><br/><strong>Ways to achieve:</strong><br/>• <strong>Abstract Class</strong> – Can have abstract + concrete methods. Use <code>abstract</code> keyword.<br/>• <strong>Interface</strong> – All methods are abstract (Java 7). Blueprint for classes.<br/><br/><strong>Difference:</strong><br/>• Abstract class: partial abstraction, can have constructor<br/>• Interface: 100% abstraction, no constructor, supports multiple inheritance' },
+
+  // ══════════════════════════════════════
+  //  DATA STRUCTURES
+  // ══════════════════════════════════════
+  { keys: ['data structure', 'what is data structure', 'types of data structure'], reply: '📚 <strong>Data Structures</strong> are ways of organizing and storing data for efficient access.<br/><br/><strong>Types:</strong><br/>• <strong>Linear:</strong> Array, LinkedList, Stack, Queue<br/>• <strong>Non-Linear:</strong> Tree, Graph<br/>• <strong>Hash-based:</strong> HashMap, HashSet<br/><br/><strong>Why important?</strong> Efficient data structures = faster programs and better memory use.' },
+  { keys: ['array', 'arrays', 'what is array'], reply: '📊 <strong>Array</strong> is a collection of elements of the same type stored in contiguous memory.<br/><br/><strong>Properties:</strong><br/>• Fixed size<br/>• Index starts at 0<br/>• Random access in O(1)<br/>• Insertion/deletion O(n)<br/><br/><strong>Example:</strong><br/><code>int arr[] = {10, 20, 30, 40};<br/>arr[0] = 10, arr[1] = 20...</code><br/><br/><strong>Types:</strong> 1D, 2D (Matrix), Multi-dimensional' },
+  { keys: ['linked list', 'linkedlist', 'singly linked', 'doubly linked', 'circular linked'], reply: '🔗 <strong>Linked List</strong> = collection of nodes; each node has data + pointer to next.<br/><br/><strong>Types:</strong><br/>• <strong>Singly</strong> – Each node points to next only<br/>• <strong>Doubly</strong> – Points to next and previous<br/>• <strong>Circular</strong> – Last node points back to first<br/><br/><strong>Operations:</strong><br/>• Insertion: O(1) at head, O(n) at end<br/>• Deletion: O(1) with pointer<br/>• Search: O(n)<br/><br/><strong>Advantage over Array:</strong> Dynamic size, easy insertion/deletion' },
+  { keys: ['stack', 'push', 'pop', 'lifo', 'stack data structure'], reply: '📚 <strong>Stack</strong> is a linear data structure that follows <strong>LIFO</strong> (Last In First Out).<br/><br/><strong>Operations:</strong><br/>• <strong>push()</strong> – Add element on top<br/>• <strong>pop()</strong> – Remove top element<br/>• <strong>peek()</strong> – View top element<br/>• <strong>isEmpty()</strong> – Check if empty<br/><br/><strong>Applications:</strong><br/>• Function call stack<br/>• Undo/Redo operations<br/>• Expression evaluation<br/>• Browser back button' },
+  { keys: ['queue', 'fifo', 'enqueue', 'dequeue', 'circular queue', 'priority queue'], reply: '🚶 <strong>Queue</strong> follows <strong>FIFO</strong> (First In First Out).<br/><br/><strong>Operations:</strong><br/>• <strong>enqueue()</strong> – Add to rear<br/>• <strong>dequeue()</strong> – Remove from front<br/><br/><strong>Types:</strong><br/>• Simple Queue<br/>• Circular Queue – Last connects to first, no wasted space<br/>• Priority Queue – Elements served by priority<br/>• Deque – Insert/delete from both ends<br/><br/><strong>Applications:</strong> CPU scheduling, printer spooling, BFS' },
+  { keys: ['tree', 'binary tree', 'bst', 'binary search tree', 'avl tree', 'tree traversal'], reply: '🌳 <strong>Tree</strong> is a non-linear hierarchical data structure.<br/><br/><strong>Terms:</strong> Root, Parent, Child, Leaf, Height, Depth<br/><br/><strong>Binary Tree</strong> – Each node has at most 2 children.<br/><strong>BST</strong> – Left < Root < Right. Search O(log n).<br/><strong>AVL Tree</strong> – Self-balancing BST.<br/><br/><strong>Traversals:</strong><br/>• <strong>Inorder</strong> (L→Root→R) – gives sorted output in BST<br/>• <strong>Preorder</strong> (Root→L→R)<br/>• <strong>Postorder</strong> (L→R→Root)' },
+  { keys: ['sorting', 'bubble sort', 'merge sort', 'quick sort', 'insertion sort', 'selection sort'], reply: '🔀 <strong>Sorting Algorithms:</strong><br/><br/>• <strong>Bubble Sort</strong> – Compare adjacent, swap if needed. O(n²). Simple.<br/>• <strong>Selection Sort</strong> – Find min, place at start. O(n²).<br/>• <strong>Insertion Sort</strong> – Insert element in correct position. O(n²). Good for small/nearly sorted data.<br/>• <strong>Merge Sort</strong> – Divide and merge. O(n log n). Stable. Best for large data.<br/>• <strong>Quick Sort</strong> – Pivot-based partition. Avg O(n log n). Fastest in practice.<br/>• <strong>Heap Sort</strong> – Uses heap structure. O(n log n).' },
+  { keys: ['searching', 'linear search', 'binary search'], reply: '🔍 <strong>Searching Algorithms:</strong><br/><br/><strong>Linear Search:</strong><br/>• Check each element one by one<br/>• Time: O(n) | Works on unsorted data<br/><br/><strong>Binary Search:</strong><br/>• Divide array in half repeatedly<br/>• Time: O(log n) | Requires sorted array<br/><br/><code>// Binary Search logic:<br/>mid = (low + high) / 2<br/>if arr[mid] == target → found<br/>if target < arr[mid] → search left<br/>else → search right</code>' },
+
+  // ══════════════════════════════════════
+  //  COMPUTER NETWORKS
+  // ══════════════════════════════════════
+  { keys: ['networking', 'computer network', 'what is network', 'types of network'], reply: '🌐 <strong>Computer Network</strong> is a system of interconnected computers that share resources and data.<br/><br/><strong>Types:</strong><br/>• <strong>LAN</strong> – Local Area Network (small area, e.g., office)<br/>• <strong>WAN</strong> – Wide Area Network (large area, e.g., Internet)<br/>• <strong>MAN</strong> – Metropolitan Area Network (city-level)<br/>• <strong>PAN</strong> – Personal Area Network (Bluetooth, very short range)<br/><br/><strong>Topologies:</strong> Bus, Star, Ring, Mesh, Hybrid' },
+  { keys: ['osi model', 'osi layer', '7 layer', 'osi reference'], reply: '📶 <strong>OSI Model</strong> has 7 layers:<br/><br/>7. <strong>Application</strong> – User interface (HTTP, FTP, SMTP)<br/>6. <strong>Presentation</strong> – Data format, encryption (SSL)<br/>5. <strong>Session</strong> – Manage sessions/connections<br/>4. <strong>Transport</strong> – End-to-end delivery (TCP, UDP)<br/>3. <strong>Network</strong> – Routing, IP addressing (IP, ICMP)<br/>2. <strong>Data Link</strong> – MAC address, framing (Ethernet)<br/>1. <strong>Physical</strong> – Bits over cables/wireless<br/><br/><em>Mnemonic: "All People Seem To Need Data Processing"</em>' },
+  { keys: ['tcp', 'udp', 'tcp vs udp', 'tcp ip'], reply: '📡 <strong>TCP vs UDP:</strong><br/><br/><strong>TCP (Transmission Control Protocol):</strong><br/>• Connection-oriented<br/>• Reliable, ordered delivery<br/>• Error checking ✅<br/>• Slower<br/>• Used in: HTTP, Email, FTP<br/><br/><strong>UDP (User Datagram Protocol):</strong><br/>• Connectionless<br/>• No guarantee of delivery<br/>• No error checking<br/>• Faster ⚡<br/>• Used in: Video streaming, Gaming, DNS, VoIP' },
+  { keys: ['ip address', 'ipv4', 'ipv6', 'subnet', 'subnetting'], reply: '🌍 <strong>IP Address</strong> is a unique identifier for each device on a network.<br/><br/><strong>IPv4:</strong> 32-bit, e.g., 192.168.1.1 (4 octets)<br/><strong>IPv6:</strong> 128-bit, e.g., 2001:0db8::1 (handles more devices)<br/><br/><strong>Classes of IPv4:</strong><br/>• Class A: 1-126 (Large networks)<br/>• Class B: 128-191 (Medium)<br/>• Class C: 192-223 (Small, most common)<br/><br/><strong>Subnetting:</strong> Dividing a network into smaller sub-networks using subnet mask.' },
+  { keys: ['http', 'https', 'ftp', 'smtp', 'dns', 'dhcp', 'protocol'], reply: '📋 <strong>Common Network Protocols:</strong><br/><br/>• <strong>HTTP</strong> – HyperText Transfer Protocol (web browsing, port 80)<br/>• <strong>HTTPS</strong> – Secure HTTP with SSL/TLS (port 443)<br/>• <strong>FTP</strong> – File Transfer Protocol (port 21)<br/>• <strong>SMTP</strong> – Simple Mail Transfer Protocol (sending email, port 25)<br/>• <strong>DNS</strong> – Domain Name System (converts domain to IP)<br/>• <strong>DHCP</strong> – Auto-assigns IP addresses to devices<br/>• <strong>SSH</strong> – Secure Shell (remote login, port 22)' },
+
+  // ══════════════════════════════════════
+  //  PROGRAMMING (C, Java, Python)
+  // ══════════════════════════════════════
+  { keys: ['what is c', 'c language', 'c programming', 'c program'], reply: '💻 <strong>C Language</strong> is a general-purpose, procedural programming language developed by Dennis Ritchie (1972).<br/><br/><strong>Features:</strong><br/>• Fast and efficient<br/>• Close to hardware<br/>• Portable<br/>• Structured language<br/><br/><strong>Basic C Program:</strong><br/><code>#include &lt;stdio.h&gt;<br/>int main() {<br/>  printf("Hello World!");<br/>  return 0;<br/>}</code><br/><br/><strong>Used in:</strong> OS, embedded systems, compilers' },
+  { keys: ['pointer', 'pointers in c', 'what is pointer'], reply: '👉 <strong>Pointer</strong> is a variable that stores the memory address of another variable.<br/><br/><code>int x = 10;<br/>int *p = &x;  // p stores address of x<br/>printf("%d", *p);  // prints 10 (dereferencing)</code><br/><br/><strong>Key concepts:</strong><br/>• <code>&</code> – Address-of operator<br/>• <code>*</code> – Dereference operator<br/>• NULL pointer – points to nothing<br/><br/><strong>Uses:</strong> Dynamic memory, arrays, functions, data structures' },
+  { keys: ['java', 'what is java', 'java language', 'java features'], reply: '☕ <strong>Java</strong> is an OOP language — Write Once, Run Anywhere (WORA).<br/><br/><strong>Features:</strong><br/>• Platform independent (JVM)<br/>• Object-oriented<br/>• Strongly typed<br/>• Automatic garbage collection<br/>• Multithreading support<br/><br/><strong>Hello World:</strong><br/><code>public class Main {<br/>  public static void main(String[] args) {<br/>    System.out.println("Hello World!");<br/>  }<br/>}</code><br/><br/><strong>JDK → JRE → JVM</strong> is the execution chain.' },
+  { keys: ['python', 'what is python', 'python language', 'python features'], reply: '🐍 <strong>Python</strong> is a high-level, interpreted, easy-to-learn programming language.<br/><br/><strong>Features:</strong><br/>• Simple, readable syntax<br/>• Dynamically typed<br/>• Huge library ecosystem<br/>• Multipurpose (web, AI, data science, automation)<br/><br/><strong>Hello World:</strong><br/><code>print("Hello, World!")</code><br/><br/><strong>Popular Libraries:</strong> NumPy, Pandas, TensorFlow, Django, Flask<br/><br/><strong>Uses:</strong> Machine Learning, Web Dev, Scripting, Data Analysis' },
+  { keys: ['recursion', 'recursive', 'what is recursion'], reply: '🔁 <strong>Recursion</strong> is when a function calls itself to solve a smaller version of the same problem.<br/><br/><strong>Two parts:</strong><br/>• <strong>Base case</strong> – stops the recursion<br/>• <strong>Recursive case</strong> – function calls itself<br/><br/><strong>Example – Factorial:</strong><br/><code>int factorial(int n) {<br/>  if (n == 0) return 1;       // base case<br/>  return n * factorial(n-1);  // recursive<br/>}<br/>factorial(5) = 5×4×3×2×1 = 120</code><br/><br/><strong>Used in:</strong> Tree traversal, sorting, puzzles like Tower of Hanoi' },
+
+  // ══════════════════════════════════════
+  //  WEB DEVELOPMENT
+  // ══════════════════════════════════════
+  { keys: ['html', 'what is html', 'html full form', 'html tags'], reply: '🌐 <strong>HTML (HyperText Markup Language)</strong> is the standard language for creating web pages.<br/><br/><strong>Basic Structure:</strong><br/><code>&lt;!DOCTYPE html&gt;<br/>&lt;html&gt;<br/>  &lt;head&gt;&lt;title&gt;Page Title&lt;/title&gt;&lt;/head&gt;<br/>  &lt;body&gt;<br/>    &lt;h1&gt;Hello World&lt;/h1&gt;<br/>    &lt;p&gt;This is a paragraph.&lt;/p&gt;<br/>  &lt;/body&gt;<br/>&lt;/html&gt;</code><br/><br/><strong>Common Tags:</strong> h1-h6, p, a, img, div, span, form, input, table' },
+  { keys: ['css', 'what is css', 'css full form', 'css styling'], reply: '🎨 <strong>CSS (Cascading Style Sheets)</strong> styles HTML pages — colors, fonts, layouts.<br/><br/><strong>3 ways to apply CSS:</strong><br/>• <strong>Inline:</strong> <code>&lt;p style="color:red"&gt;</code><br/>• <strong>Internal:</strong> <code>&lt;style&gt;</code> tag in head<br/>• <strong>External:</strong> linked .css file<br/><br/><strong>Example:</strong><br/><code>h1 { color: orange; font-size: 24px; }<br/>p  { background: #eee; padding: 10px; }</code><br/><br/><strong>Key concepts:</strong> Box model, Flexbox, Grid, Selectors, Media Queries' },
+  { keys: ['javascript', 'what is javascript', 'js', 'javascript basics'], reply: '⚡ <strong>JavaScript</strong> is a scripting language that makes web pages interactive.<br/><br/><strong>Features:</strong><br/>• Runs in browser<br/>• Event-driven<br/>• Dynamic typing<br/>• Supports OOP & functional programming<br/><br/><strong>Example:</strong><br/><code>let name = "TopGrade";<br/>alert("Hello " + name);<br/>document.getElementById("demo").innerHTML = "Updated!";</code><br/><br/><strong>Used in:</strong> Frontend (React, Vue), Backend (Node.js), Mobile (React Native)' },
+
+  // ══════════════════════════════════════
+  //  MATHS
+  // ══════════════════════════════════════
+  { keys: ['set theory', 'sets', 'union', 'intersection', 'venn diagram'], reply: '📐 <strong>Set Theory:</strong><br/><br/>A <strong>Set</strong> is a collection of distinct objects.<br/><br/><strong>Operations:</strong><br/>• <strong>Union (A∪B)</strong> – All elements in A or B<br/>• <strong>Intersection (A∩B)</strong> – Elements in both A and B<br/>• <strong>Difference (A-B)</strong> – Elements in A but not B<br/>• <strong>Complement (A\')</strong> – Elements not in A<br/><br/><strong>Laws:</strong> Commutative, Associative, Distributive, De Morgan\'s Laws' },
+  { keys: ['probability', 'what is probability', 'probability formula'], reply: '🎲 <strong>Probability</strong> measures likelihood of an event occurring.<br/><br/><strong>Formula:</strong> P(E) = Favorable outcomes / Total outcomes<br/><br/><strong>Range:</strong> 0 ≤ P(E) ≤ 1<br/><br/><strong>Rules:</strong><br/>• P(A∪B) = P(A) + P(B) - P(A∩B)<br/>• P(A\') = 1 - P(A)<br/>• For independent events: P(A∩B) = P(A) × P(B)<br/><br/><strong>Example:</strong> Probability of getting heads = 1/2 = 0.5' },
+  { keys: ['matrix', 'matrices', 'matrix multiplication', 'determinant', 'transpose'], reply: '🔢 <strong>Matrix</strong> is a rectangular array of numbers arranged in rows and columns.<br/><br/><strong>Operations:</strong><br/>• <strong>Addition</strong> – Add corresponding elements (same order)<br/>• <strong>Multiplication</strong> – A(m×n) × B(n×p) = C(m×p)<br/>• <strong>Transpose</strong> – Rows become columns<br/>• <strong>Determinant</strong> – For 2×2: |A| = ad - bc<br/>• <strong>Inverse</strong> – A⁻¹ exists only if |A| ≠ 0<br/><br/><strong>Identity Matrix:</strong> Diagonal is 1, rest 0.' },
+
+  // ══════════════════════════════════════
+  //  STUDY TIPS
+  // ══════════════════════════════════════
+  { keys: ['study tip', 'study tips', 'how to study', 'exam tip', 'prepare exam', 'score good'], reply: '🎯 <strong>Top Study Tips for Exams:</strong><br/><br/>1. 📅 <strong>Plan ahead</strong> – Make a timetable, cover all subjects<br/>2. 🔁 <strong>Revise regularly</strong> – Don\'t cram at last minute<br/>3. ✍️ <strong>Write notes</strong> – Handwritten notes improve memory<br/>4. 🧩 <strong>Practice problems</strong> – Especially for Maths & Programming<br/>5. 🕘 <strong>Sleep well</strong> – 7-8 hrs before exam day<br/>6. 🥤 <strong>Stay hydrated</strong> – Drink water, eat healthy<br/>7. 📖 <strong>Use PYQs</strong> – Previous year questions are gold!<br/>8. 🧘 <strong>Stay calm</strong> – Take breaks using Pomodoro technique (25 min study, 5 min break)' },
+];
+
+
+function initChat(name) {
+  conversationHistory.length = 0;
+  const chatArea = document.getElementById('chatArea');
+  chatArea.innerHTML = '';
+  setTimeout(() => {
+    addBubble(`Hello <strong>${name}</strong> 👋 I'm <strong>TopGrade Bot</strong> — your AI study assistant!<br/><br/>Ask me <strong>any subject question</strong> — Maths, Science, Programming, DBMS, OS, Networking and more. I'm here to help you get top grades! 🎓`, 'bot');
+  }, 300);
+}
+
+function addBubble(html, who) {
+  const chatArea = document.getElementById('chatArea');
+  const b = document.createElement('div');
+  b.className = `bubble ${who}`;
+  b.innerHTML = html;
+  chatArea.appendChild(b);
+  chatArea.scrollTop = chatArea.scrollHeight;
+}
+
+function showTyping() {
+  const chatArea = document.getElementById('chatArea');
+  const t = document.createElement('div');
+  t.className = 'bubble bot typing';
+  t.id = 'typingIndicator';
+  t.innerHTML = '<span></span><span></span><span></span>';
+  chatArea.appendChild(t);
+  chatArea.scrollTop = chatArea.scrollHeight;
+}
+
+function removeTyping() {
+  const t = document.getElementById('typingIndicator');
+  if (t) t.remove();
+}
+
+function formatReply(text) {
+  return text
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/`(.+?)`/g, '<code style="background:#f3f4f6;padding:2px 6px;border-radius:4px;font-family:monospace;font-size:.9em;">$1</code>')
+    .replace(/\n\n/g, '</p><p style="margin-top:8px">')
+    .replace(/\n/g, '<br/>');
+}
+
+async function sendMessage(text) {
+  const input = document.getElementById('msgInput');
+  const msg = (text !== undefined ? text : input.value).trim();
+  if (!msg) return;
+
+  input.disabled = true;
+  document.getElementById('sendBtn').disabled = true;
+
+  addBubble(msg, 'user');
+  input.value = '';
+  showTyping();
+
+  await new Promise(r => setTimeout(r, 600 + Math.random() * 300));
+  removeTyping();
+
+  const lower = msg.toLowerCase();
+  const kbMatch = KB.find(e => e.keys.some(k => lower.includes(k)));
+
+  if (kbMatch) {
+    addBubble(kbMatch.reply, 'bot');
+  } else {
+    addBubble(`🤔 I don't have a specific answer for that yet, but I can help you with:<br/><br/>
+      📚 <strong>Subjects:</strong> DBMS, OS, OOP, Data Structures, Networking, C, Java, Python, HTML, CSS, JS, Maths<br/>
+      🏫 <strong>College Info:</strong> Courses, Fees, Timings, Contact, Hostel, Admissions<br/>
+      🎯 <strong>Study Tips</strong> for exams<br/><br/>
+      Try asking: <em>"What is normalization?"</em> or <em>"Explain recursion"</em> or <em>"TCP vs UDP"</em>`, 'bot');
+  }
+
+  enableInput();
+}
+
+function enableInput() {
+  const input = document.getElementById('msgInput');
+  input.disabled = false;
+  document.getElementById('sendBtn').disabled = false;
+  input.focus();
+}
+
+function chipSend(val) { sendMessage(val); }
+
+// ══════════════════════════════════════════
+//  INIT — check if already logged in
+// ══════════════════════════════════════════
+window.addEventListener('load', () => {
+  const user = sessionStorage.getItem('tgb_loggedIn');
+  if (user) {
+    showPage('chat');
+    const users = getUsers();
+    const found = users.find(x => x.username === user);
+    initChat(found?.name || user);
+  } else {
+    showPage('login');
+  }
+});
+</script>
+</body>
+</html>
